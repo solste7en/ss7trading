@@ -50,6 +50,39 @@ CREATE INDEX IF NOT EXISTS idx_tx_category    ON transactions(category);
 CREATE INDEX IF NOT EXISTS idx_tx_activity_id ON transactions(activity_id);
 """
 
+# Canonical realized_gains shape. Historical trades.db files already have this
+# table from the original CSV import; migration 003 creates it on fresh DBs
+# and adds imported_at when an older copy of the table is missing that column.
+REALIZED_GAINS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS realized_gains (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol          TEXT,
+    underlying      TEXT,
+    name            TEXT,
+    closed_date     TEXT,
+    quantity        REAL,
+    closing_price   REAL,
+    cb_method       TEXT,
+    proceeds        REAL,
+    cost_basis      REAL,
+    total_gl_amt    REAL,
+    total_gl_pct    REAL,
+    lt_gl_amt       REAL,
+    lt_gl_pct       REAL,
+    st_gl_amt       REAL,
+    st_gl_pct       REAL,
+    wash_sale       INTEGER,
+    disallowed_loss REAL,
+    is_option       INTEGER DEFAULT 0,
+    option_type     TEXT,
+    option_strike   REAL,
+    option_expiry   TEXT,
+    imported_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rg_closed_date ON realized_gains(closed_date);
+CREATE INDEX IF NOT EXISTS idx_rg_underlying  ON realized_gains(underlying);
+"""
+
 # ── migration registry ────────────────────────────────────────────────────────
 # Each entry: (version_str, description, list_of_sql_statements)
 # Keep sorted by version. Use zero-padded integers so ordering is unambiguous.
@@ -75,6 +108,40 @@ MIGRATIONS: list[tuple[str, str, list[str]]] = [
             )""",
         ],
     ),
+    (
+        "003",
+        "Create realized_gains table for Schwab portal Realized G/L CSV imports",
+        [
+            """CREATE TABLE IF NOT EXISTS realized_gains (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                symbol          TEXT,
+                underlying      TEXT,
+                name            TEXT,
+                closed_date     TEXT,
+                quantity        REAL,
+                closing_price   REAL,
+                cb_method       TEXT,
+                proceeds        REAL,
+                cost_basis      REAL,
+                total_gl_amt    REAL,
+                total_gl_pct    REAL,
+                lt_gl_amt       REAL,
+                lt_gl_pct       REAL,
+                st_gl_amt       REAL,
+                st_gl_pct       REAL,
+                wash_sale       INTEGER,
+                disallowed_loss REAL,
+                is_option       INTEGER DEFAULT 0,
+                option_type     TEXT,
+                option_strike   REAL,
+                option_expiry   TEXT,
+                imported_at     TEXT
+            )""",
+            "CREATE INDEX IF NOT EXISTS idx_rg_closed_date ON realized_gains(closed_date)",
+            "CREATE INDEX IF NOT EXISTS idx_rg_underlying ON realized_gains(underlying)",
+            "ALTER TABLE realized_gains ADD COLUMN imported_at TEXT",
+        ],
+    ),
 ]
 
 # ── internal helpers ──────────────────────────────────────────────────────────
@@ -86,8 +153,9 @@ def _connect() -> sqlite3.Connection:
 
 
 def _ensure_base_schema(conn: sqlite3.Connection) -> None:
-    """Create the transactions table + indexes if they don't exist yet."""
+    """Create the transactions and realized_gains tables if they don't exist yet."""
     conn.executescript(TRANSACTIONS_SCHEMA)
+    conn.executescript(REALIZED_GAINS_SCHEMA)
     conn.commit()
 
 

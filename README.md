@@ -237,6 +237,15 @@ Configuration lives in `pytest.ini`. Tests use in-memory SQLite where possible s
 
 The **Schwab Trader API** does not expose a Realized Gain/Loss export equivalent to **Accounts → Realized Gain/Loss** on the website. Long/short-term splits, wash sales, disallowed loss, and cost-basis method come from Schwab’s tax engine and are not available on transaction endpoints in a drop-in form. This app keeps **Realized G/L** as **portal CSV data** in `realized_gains` (re-import when you need updates); **Trade History** and **Income P&L** continue to use API-backed `transactions` where appropriate.
 
+To import a portal CSV into `realized_gains` (replaces rows in the file's closed-date range), run from `schwab_app/`:
+
+```bash
+./venv/bin/python scripts/import_realized_gl.py path/to/realized.csv
+./venv/bin/python scripts/import_realized_gl.py path/to/realized.csv --db /path/to/trades.db
+```
+
+`--db` defaults to `core.config.DB_PATH` (`../trades.db`).
+
 To reproduce the analysis (schema snapshot, coverage vs `transactions`, optional live JSON key scan), run from `schwab_app/`:
 
 ```bash
@@ -330,11 +339,13 @@ schwab_app/
 │   ├── test_db.py
 │   ├── test_income_range.py
 │   ├── test_income_sync.py
+│   ├── test_import_realized_gl.py
 │   ├── test_recovery.py
 │   ├── test_routes.py
 │   └── test_sync_trades.py
 │
 └── scripts/
+    ├── import_realized_gl.py            # Import Schwab Realized G/L CSV
     └── verify_realized_gl_coverage.py   # Audit realized_gains vs API
 
 ../trades.db                # SQLite database — one level above project root
