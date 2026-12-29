@@ -2,6 +2,7 @@ import { debounce } from './utils.js';
 import { store } from './state.js';
 
 import { switchTab, refreshCurrent } from './tabs.js';
+import { loadTokenHealth, startTokenHealthMonitor } from './tokenHealth.js';
 import {
   loadOverview, loadTickerPage, openLadder,
   searchCustomTicker, loadCustomTickerPage,
@@ -65,6 +66,7 @@ import {
 Object.assign(window, {
   // tabs
   switchTab, refreshCurrent,
+  loadTokenHealth,
   // analytics
   loadAnalytics, loadConsolidation, loadConsolidationDetail, selectConsolidationList,
   // overview
@@ -146,6 +148,7 @@ window.customTickerState = store.customTickerState;
 
 // Bootstrap
 document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+startTokenHealthMonitor();
 loadPositions();
 loadOverview();
 initWatchlists();

@@ -30,6 +30,7 @@ export function switchTab(name) {
 
 export function refreshCurrent() {
   document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  if (typeof window.loadTokenHealth === 'function') window.loadTokenHealth();
   if (store.currentTab === 'overview') window.loadOverview();
   if (store.currentTab === 'balance') window.loadBalance();
   if (store.currentTab === 'positions') window.loadPositions();

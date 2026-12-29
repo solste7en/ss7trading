@@ -4,6 +4,24 @@ All notable changes to ss7trading are documented here.
 
 ---
 
+## [Unreleased]
+
+Schwab refresh-token expiry health check so the ~7-day OAuth window cannot silently break syncs.
+
+### Token health (`core/token_health.py`)
+
+- Reads `creation_timestamp` from the schwab-py token JSON (falls back to file mtime only when that field is missing)
+- Computes remaining time against a configurable TTL (default 7 days) and status `ok` / `warning` / `critical` / `expired` / `missing` / `malformed` / `unreadable` / `revoked`
+- Defaults: warning at 48 hours remaining, critical at 12 hours; override with `SCHWAB_TOKEN_TTL_DAYS`, `SCHWAB_TOKEN_WARNING_HOURS`, `SCHWAB_TOKEN_CRITICAL_HOURS`
+- Read-only: never writes `token.json` and never calls the Schwab API
+
+### API and UI
+
+- `GET /api/auth/token-status` — structured token health for the dashboard
+- Dashboard banner appears when the token is nearing expiry, expired, missing, or unusable, with remaining time and `python3 -m core.auth` guidance; hidden while the token is healthy
+
+---
+
 ## [0.3.1] — 2026-04-16
 
 Income P&L maintenance and correctness: historical sync window, date filtering in the UI and API, spread exercise vs assignment handling, recovery KPI semantics, and early-assignment tagging that survives spread close-out.
