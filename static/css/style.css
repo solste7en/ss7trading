@@ -148,6 +148,52 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 .rg-static-banner__meta strong { color: var(--color-text-soft); }
 
+/* Schwab refresh-token expiry banner — hidden while the token is healthy */
+.token-health-banner {
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--color-orange-warn-border);
+  background: var(--color-orange-warn-bg);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.token-health-banner[hidden] { display: none; }
+.token-health-banner--critical,
+.token-health-banner--expired,
+.token-health-banner--missing,
+.token-health-banner--malformed,
+.token-health-banner--unreadable,
+.token-health-banner--revoked {
+  background: var(--color-danger-bg);
+  border-bottom-color: var(--color-danger-border);
+}
+.token-health-banner__title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--color-orange-light-text);
+  margin-bottom: 2px;
+}
+.token-health-banner--critical .token-health-banner__title,
+.token-health-banner--expired .token-health-banner__title,
+.token-health-banner--missing .token-health-banner__title,
+.token-health-banner--malformed .token-health-banner__title,
+.token-health-banner--unreadable .token-health-banner__title,
+.token-health-banner--revoked .token-health-banner__title {
+  color: var(--color-neg-soft);
+}
+.token-health-banner__body { margin: 0; }
+.token-health-banner__meta {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+}
+.token-health-banner code {
+  font-size: 11px;
+  background: var(--color-surface-2);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+}
+
 /* Filters bar */
 .filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
 .filters input, .filters select {

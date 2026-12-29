@@ -32,6 +32,8 @@ Fill in your **App Key** and **App Secret** from the [Schwab developer portal](h
 python3 -m core.auth
 ```
 
+Schwab refresh tokens expire about **7 days** after this login. Access-token refresh does **not** extend that window. The dashboard shows a warning banner when fewer than 48 hours remain (configurable via `SCHWAB_TOKEN_WARNING_HOURS` / `SCHWAB_TOKEN_CRITICAL_HOURS` / `SCHWAB_TOKEN_TTL_DAYS`). Re-run `python3 -m core.auth` before expiry so syncs and later automation keep working.
+
 ### 5. Start the dashboard
 ```bash
 python3 app.py
@@ -190,6 +192,7 @@ python3 sync_trades.py --dry-run    # preview without writing
 | `/api/income/trades` | GET | Paginated income trades (`ticker`, `status`, `strategy`, `outcome`, `sort_by`, `sort_dir`, plus `range` preset or `date_from` / `date_to` for custom) |
 | `/api/income/stats` | GET | Aggregate KPI stats for income trades (same filter and date params as trades) |
 | `/api/test` | GET | Connectivity test |
+| `/api/auth/token-status` | GET | Read-only Schwab refresh-token age, remaining time, and health (`ok` / `warning` / `critical` / `expired` / `missing`) |
 | `/api/trades/last-sync` | GET | Last trade sync time and most-traded ticker |
 | `/api/trades/sync` | POST | Run trade sync from Schwab (dynamic lookback; rejects if DB migrations pending) |
 
@@ -297,7 +300,8 @@ schwab_app/
 │   ├── config.py           # Loads credentials from .env; defines DB_PATH
 │   ├── db.py               # SQLite access layer (all query functions)
 │   ├── income_range.py     # Income P&L date-range presets → inclusive YYYY-MM-DD bounds
-│   └── migrate_db.py       # Versioned schema migrations (python -m core.migrate_db)
+│   ├── migrate_db.py       # Versioned schema migrations (python -m core.migrate_db)
+│   └── token_health.py     # Read-only refresh-token age / expiry health
 │
 ├── services/               # Business logic layer
 │   ├── accounts.py         # Account balance formatting
@@ -314,6 +318,7 @@ schwab_app/
 │
 ├── blueprints/             # Flask route handlers (one file per feature area)
 │   ├── analytics.py        # /api/analytics/…
+│   ├── auth.py             # /api/auth/token-status
 │   ├── balance.py          # /api/account-balances/…
 │   ├── income.py           # /api/income/…
 │   ├── options.py          # /api/option-*/…
