@@ -1,6 +1,7 @@
 import { fmt, fmtD, cls, esc, normalizeQty, fetchJson, ladderResultTableHtml } from './utils.js';
 import { store as S } from './state.js';
 import { renderOrders, enrichOrders } from './orders.js';
+import { fillGuardrailSlot } from './guardrails.js';
 
 export function renderRungs() {
   if (typeof window !== 'undefined') window.ladderRungs = S.ladderRungs;
@@ -652,11 +653,18 @@ export function previewLadder() {
       '</div>' +
       '<table style="margin:10px 0"><thead><tr><th>#</th><th>Qty</th><th>Price</th><th>Value</th></tr></thead>' +
       '<tbody>' + rungRows + '</tbody></table>' +
+      '<div id="ladder-guardrails"></div>' +
       '<div class="preview-actions">' +
         '<button class="cancel-btn" onclick="document.getElementById(\'lad-result\').innerHTML=\'\'">✕ Cancel</button>' +
         '<button class="confirm-btn" onclick="window.submitLadder()">✓ Submit All Orders</button>' +
       '</div>' +
     '</div>';
+  fillGuardrailSlot('ladder-guardrails', {
+    trade_type: 'equity',
+    action,
+    symbol: ticker,
+    rungs: validRungs.map(r => ({ quantity: parseFloat(r.qty), price: parseFloat(r.price) })),
+  });
 }
 
 export async function submitLadder() {

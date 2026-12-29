@@ -2,7 +2,7 @@
 
 A personal trading dashboard and order management tool built on the Schwab API. Tracks positions and trade history, syncs transactions to a local SQLite database, and supports order entry — including ladder orders and multi-leg options strategies — directly from the browser.
 
-**Current version: 0.3.1**
+**Current version: 0.3.2**
 
 ---
 
@@ -25,7 +25,7 @@ pip3 install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-Fill in your **App Key** and **App Secret** from the [Schwab developer portal](https://developer.schwab.com).
+Fill in your **App Key** and **App Secret** from the [Schwab developer portal](https://developer.schwab.com). Optional `GUARDRAIL_*` variables tune advisory concentration, naked-put/margin, and wash-sale thresholds (see `.env.example`).
 
 ### 4. Run the one-time OAuth login
 ```bash
@@ -72,11 +72,23 @@ The server runs at `http://127.0.0.1:5050`. Press `Ctrl+C` to stop.
 
 ---
 
+## Advisory guardrails
+
+Order preview (Trade, Ladder, Income) and strategy suggestion cards run three **advisory** checks. They never block, cancel, or rewrite a live order.
+
+| Check | What it flags | Default |
+|-------|----------------|---------|
+| **Concentration** | A single underlying would exceed a share of liquidation value (gross notional if liquidation value is missing) | 25% warning / 35% alert |
+| **Defined risk & margin** | Uncovered/naked short puts or calls, assignment notional over the cap, buying-power utilization, remaining margin buffer | 25% notional, 80% BP use, 15% buffer |
+| **Wash sale** | Re-entering the same underlying within 30 calendar days of a loss close in `realized_gains`, `income_trades`, or estimated transaction losses | 30-day lookback |
+
+Tune the thresholds in `.env` with the `GUARDRAIL_*` variables listed in `.env.example`. `POST /api/guardrails/evaluate` returns the same payload the UI renders as badges and banners.
+
 ## Trade tab
 
 The **Trade** tab supports both equity and single-leg option order entry in a two-column layout:
 
-- **Left column** — order form (equity or option, switchable); order type, duration, session, preview/confirm flow
+- **Left column** — order form (equity or option, switchable); order type, duration, session, preview/confirm flow. Preview runs advisory guardrails (concentration, naked-put/margin, 30-day wash-sale) without blocking submit.
 - **Right column** — live quote card (bid/ask, change, volume, 52W range); **TradingView Advanced Chart** (auto-loaded on ticker entry); **option chain browser** (select expiration, click any row to fill strike/expiry/type); **current holdings panel** (see open stock and option positions for the ticker before placing the trade)
 
 ## Ladder orders
@@ -106,7 +118,7 @@ The **Income** tab is designed for generating income using options against exist
 2. Click any suggestion card to pre-fill the form with recommended strikes, expiry, and quantity
 3. Browse the inline **option chain** (paginated, 20 strikes/page, centered on ATM) and use **strike dropdowns** — selecting a strike auto-fills the net credit/debit from bid/ask
 4. The **P&L preview panel** updates live as you adjust parameters — shows max profit, max loss, breakeven(s), net credit/debit, and **Max score (perfect, ÷DTE)** (hypothetical efficiency if max profit is realized by expiration)
-5. **Preview** → **Confirm** submits via `POST /api/order/strategy`
+5. **Preview** → **Confirm** submits via `POST /api/order/strategy`. Preview and suggestion cards show advisory guardrail badges; warnings never block submission.
 
 **Optional price ladder (naked, spread, and collar only):** Check **Enable price ladder** under the ticker / expiration row, choose **Steps** (2–7, default 3), then enter **contracts** and **limit or net price** per rung. The usual single-row quantity and price fields are hidden while the ladder is on so values stay consistent. Auto-priced quotes from the chain fill **rung 1** (and the hidden single-row fields) until you edit that rung. Each rung is submitted as its own multi-leg order via `POST /api/order/strategy-ladder` (same payload shape as a single strategy order, repeated per rung). **Equity + Option (bundle)** mode hides the ladder.
 
@@ -180,7 +192,9 @@ python3 sync_trades.py --dry-run    # preview without writing
 | `/api/order/<id>` | DELETE | Cancel an order |
 | `/api/option-expirations/<symbol>` | GET | Available option expiration dates for a symbol |
 | `/api/option-chain` | GET | Calls and puts grouped by expiration and strike |
-| `/api/strategy-suggest` | GET | Suggestion engine: position + chain analysis for a ticker |
+| `/api/strategy-suggest` | GET | Suggestion engine: position + chain analysis for a ticker, plus advisory `guardrails` |
+| `/api/guardrails/config` | GET | Current advisory guardrail thresholds |
+| `/api/guardrails/evaluate` | POST | Score a proposed order for concentration, naked-put/margin, and wash-sale warnings (advisory only) |
 | `/api/watchlists` | GET/POST | List all watchlists / create a new one |
 | `/api/watchlists/<id>` | DELETE | Delete a watchlist |
 | `/api/watchlists/<id>/symbols` | GET/POST | List symbols in a watchlist / add a symbol |
@@ -294,7 +308,7 @@ schwab_app/
 │
 ├── core/                   # Infrastructure layer
 │   ├── auth.py             # Schwab OAuth (run once: python -m core.auth)
-│   ├── config.py           # Loads credentials from .env; defines DB_PATH
+│   ├── config.py           # Loads credentials from .env; defines DB_PATH and guardrail thresholds
 │   ├── db.py               # SQLite access layer (all query functions)
 │   ├── income_range.py     # Income P&L date-range presets → inclusive YYYY-MM-DD bounds
 │   └── migrate_db.py       # Versioned schema migrations (python -m core.migrate_db)
@@ -307,6 +321,7 @@ schwab_app/
 │   ├── orders.py           # Order building helpers
 │   ├── peers.py            # yfinance peer data with SQLite cache
 │   ├── positions.py        # Position cleaning and list management
+│   ├── guardrails.py       # Advisory concentration, naked-put/margin, and wash-sale checks
 │   ├── quotes.py           # Quote formatting
 │   ├── recovery.py         # Assignment recovery tracking (LIFO equity matching)
 │   ├── schwab_client.py    # Schwab API client helpers
@@ -315,6 +330,7 @@ schwab_app/
 ├── blueprints/             # Flask route handlers (one file per feature area)
 │   ├── analytics.py        # /api/analytics/…
 │   ├── balance.py          # /api/account-balances/…
+│   ├── guardrails.py       # /api/guardrails/…
 │   ├── income.py           # /api/income/…
 │   ├── options.py          # /api/option-*/…
 │   ├── orders.py           # /api/order/…
@@ -337,6 +353,7 @@ schwab_app/
 │   ├── test_app_helpers.py
 │   ├── test_benchmarks.py
 │   ├── test_db.py
+│   ├── test_guardrails.py
 │   ├── test_income_range.py
 │   ├── test_income_sync.py
 │   ├── test_import_realized_gl.py

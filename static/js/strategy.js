@@ -3,6 +3,7 @@ import { normalizeQty } from './utils.js';
 import { store as S } from './state.js';
 import { findChainContract, makeStrikeSelectOptions } from './optionChainHelpers.js';
 import { renderOrders, enrichOrders } from './orders.js';
+import { fillGuardrailSlot, renderGuardrailBanner, renderSuggestionGuardrailBadges } from './guardrails.js';
 
 export function _stratLadderEnabled() {
   const el = document.getElementById('strat-ladder-en');
@@ -382,6 +383,7 @@ export async function loadStrategySuggestions(ticker) {
       '<div style="font-size:12px;color:#94a3b8;margin-bottom:8px">' +
         esc(ticker) + ': ' + eqLabel + priceLabel +
       '</div>' +
+      renderGuardrailBanner(data.guardrails) +
       S._stratSuggestions.map((s, i) => {
         const badgeCls = 'strat-badge-' + (s.strategy || 'naked');
         return '<div class="strat-suggest-card" onclick="applyStrategySuggestion(' + i + ')">' +
@@ -391,6 +393,7 @@ export async function loadStrategySuggestions(ticker) {
           '</div>' +
           '<div class="strat-suggest-card-desc">' + esc(s.description) + '</div>' +
           '<div class="strat-suggest-card-detail">' + esc(s.detail || '') + '</div>' +
+          renderSuggestionGuardrailBadges(s.guardrails) +
         '</div>';
       }).join('');
   } catch(e) {
@@ -1221,11 +1224,16 @@ export function previewStrategy() {
         '<div class="preview-title">' + esc(title) + '</div>' +
         '<div class="preview-summary">' + payload._summary + '<br>' + durLabel + ' · ' + sesLabel + '</div>' +
         '<div style="font-size:11px;color:#64748b;margin-bottom:14px">Verify all details before confirming.</div>' +
+        '<div id="strat-guardrails"></div>' +
         '<div class="preview-actions">' +
           '<button class="cancel-btn" onclick="document.getElementById(\'strat-result\').innerHTML=\'\'">Cancel</button>' +
           '<button class="confirm-btn" onclick="submitStrategy()">Confirm &amp; Submit</button>' +
         '</div>' +
       '</div>';
+    const guardPayload = payload._ladder
+      ? { orders: payload.orders }
+      : { strategy: payload.strategy, legs: payload.legs, price: payload.price, order_type: payload.order_type };
+    fillGuardrailSlot('strat-guardrails', guardPayload);
   } catch(e) {
     resultDiv.innerHTML = '<div class="error" style="margin-top:12px;padding:10px 14px;border-radius:6px">' + esc(e.message) + '</div>';
   }

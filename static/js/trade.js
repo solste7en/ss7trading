@@ -2,6 +2,7 @@ import { fmt, fmtD, cls, esc, fetchJson } from './utils.js';
 import { store as S } from './state.js';
 import { enrichOrders, renderOrders } from './orders.js';
 import { findChainContract, makeStrikeSelectOptions } from './optionChainHelpers.js';
+import { fillGuardrailSlot } from './guardrails.js';
 
 /** Navigate to the Trade tab and pre-fill the equity ticker. */
 export function openTrade(symbol) {
@@ -648,11 +649,13 @@ export function previewOrder(type) {
       '<div style="font-size:11px;color:#64748b;margin-bottom:14px">' +
         'Please verify all details before confirming.' +
       '</div>' +
+      '<div id="trade-guardrails"></div>' +
       '<div class="preview-actions">' +
         '<button class="cancel-btn" onclick="window.clearTradeResult()">Cancel</button>' +
         '<button class="confirm-btn" onclick="window.submitPendingOrder()">Confirm &amp; Submit</button>' +
       '</div>' +
     '</div>';
+  fillGuardrailSlot('trade-guardrails', payload);
 }
 
 export async function submitPendingOrder() {

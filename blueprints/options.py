@@ -6,6 +6,7 @@ import logging
 import schwab
 from flask import Blueprint, jsonify, request
 
+from blueprints.guardrails import attach_live_suggestion_guardrails
 from core.auth import get_client
 from core.db import suggest_position_unwind
 from services.options import clean_option_map, suggest_strategies
@@ -158,6 +159,8 @@ def api_strategy_suggest():
         eq_qty = sum(p["quantity"] for p in eq_pos)
 
         suggestions = suggest_strategies(positions, quote, chain_data, ticker)
+        guardrails, suggestions = attach_live_suggestion_guardrails(
+            ticker, positions, quote, suggestions)
 
         return jsonify({
             "ticker": ticker,
@@ -166,6 +169,7 @@ def api_strategy_suggest():
             "positions": eq_pos + opt_pos,
             "expirations": chain_data["expirations"],
             "suggestions": suggestions,
+            "guardrails": guardrails,
         })
     except Exception as e:
         log.exception("API error")

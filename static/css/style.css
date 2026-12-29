@@ -434,10 +434,29 @@ tr.pos-dragging td { opacity: 0.55; }
 .preview-btn:hover { background: var(--color-accent-hover); }
 
 .preview-box { background: var(--color-surface); border: 1px solid var(--color-accent-border); border-radius: 8px;
-  padding: 18px 20px; max-width: 560px; margin-top: 16px; }
+  padding: 18px 20px; max-width: 640px; margin-top: 16px; }
 .preview-title { font-size: 13px; font-weight: 600; color: var(--color-amber); margin-bottom: 10px; }
 .preview-summary { font-size: 14px; color: var(--color-text); margin-bottom: 16px; line-height: 1.6; }
 .preview-actions { display: flex; gap: 10px; }
+
+.gr-banner { border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; font-size: 12px; line-height: 1.45; }
+.gr-banner-ok { background: var(--color-green-muted-bg); border: 1px solid var(--color-success-border); color: var(--color-pos-soft); }
+.gr-banner-info { background: var(--color-surface-2); border: 1px solid var(--color-border); color: var(--color-text-secondary); }
+.gr-banner-warn { background: var(--color-orange-warn-bg); border: 1px solid var(--color-orange-warn-border); color: var(--color-orange-light-text); }
+.gr-banner-alert { background: var(--color-danger-bg); border: 1px solid var(--color-danger-border); color: var(--color-neg-soft); }
+.gr-banner-head { font-weight: 600; margin-bottom: 8px; }
+.gr-badges, .gr-suggest-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.gr-suggest-badges { margin: 8px 0 0; }
+.gr-badge { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; }
+.gr-badge-ok { background: var(--color-green-dark-bg); color: var(--color-pos-mint); }
+.gr-badge-info { background: var(--color-blue-badge-bg); color: var(--color-accent-text); }
+.gr-badge-warn { background: var(--color-amber-badge-bg); color: var(--color-amber); }
+.gr-badge-alert { background: var(--color-danger-dark); color: var(--color-neg-soft); }
+.gr-checks { display: flex; flex-direction: column; gap: 6px; }
+.gr-check-title { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.gr-check-msg { opacity: 0.95; }
+.gr-footnote { margin-top: 8px; font-size: 10px; opacity: 0.75; }
+.gr-loading { font-size: 11px; color: var(--color-text-muted); margin-bottom: 12px; }
 .cancel-btn { background: var(--color-border-subtle); border: 1px solid var(--color-border); border-radius: 6px;
   color: var(--color-text-secondary); padding: 8px 18px; cursor: pointer; font-size: 12px; }
 .cancel-btn:hover { border-color: var(--color-text-dim); }
