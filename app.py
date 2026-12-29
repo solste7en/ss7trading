@@ -10,6 +10,7 @@ from flask import Flask, jsonify, render_template
 
 from blueprints.analytics import bp as analytics_bp
 from blueprints.balance import bp as balance_bp
+from blueprints.guardrails import bp as guardrails_bp
 from blueprints.income import bp as income_bp
 from blueprints.options import bp as options_bp
 from blueprints.orders import bp as orders_bp
@@ -30,6 +31,7 @@ app.register_blueprint(watchlists_bp)
 app.register_blueprint(transactions_bp)
 app.register_blueprint(orders_bp)
 app.register_blueprint(options_bp)
+app.register_blueprint(guardrails_bp)
 app.register_blueprint(sync_bp)
 app.register_blueprint(income_bp)
 

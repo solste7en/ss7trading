@@ -1763,3 +1763,175 @@ def get_balance_snapshot_status(as_of_date=None):
         )
         row = cur.fetchone()
         return row["saved_at"] if row else None
+
+
+# ── Wash-sale lookback (advisory guardrails) ──────────────────────────────────
+
+def _iso_date(value):
+    if not value:
+        return None
+    text = str(value).strip()
+    return text[:10] if len(text) >= 10 else None
+
+
+def get_wash_sale_lookback_events(underlying, since_date, until_date):
+    """Return recent loss / close events for *underlying* in [since_date, until_date].
+
+    Pulls from ``realized_gains`` (authoritative closed-lot P&L), ``income_trades``
+    (closed option income with negative net P&L), and ``transactions`` (closing
+    fills used as a fallback when tax lots have not been imported). Missing
+    tables are skipped so a fresh DB still returns an empty list.
+    """
+    ticker = (underlying or "").strip().upper()
+    if not ticker or not since_date or not until_date:
+        return []
+
+    events = []
+    with _connection() as conn:
+        cur = conn.cursor()
+
+        try:
+            cur.execute(
+                """
+                SELECT symbol, underlying, closed_date, quantity, total_gl_amt,
+                       wash_sale, is_option, option_type, option_strike
+                FROM realized_gains
+                WHERE UPPER(COALESCE(NULLIF(TRIM(underlying), ''), symbol)) = ?
+                  AND total_gl_amt IS NOT NULL
+                  AND total_gl_amt < 0
+                  AND substr(closed_date, 1, 10) >= ?
+                  AND substr(closed_date, 1, 10) <= ?
+                ORDER BY closed_date DESC, id DESC
+                """,
+                (ticker, since_date, until_date),
+            )
+            for row in cur.fetchall():
+                events.append({
+                    "source": "realized_gains",
+                    "underlying": ticker,
+                    "symbol": row["symbol"],
+                    "closed_date": _iso_date(row["closed_date"]),
+                    "quantity": row["quantity"],
+                    "loss_amt": float(row["total_gl_amt"]),
+                    "wash_sale": bool(row["wash_sale"]),
+                    "is_option": bool(row["is_option"]),
+                    "option_type": row["option_type"],
+                    "option_strike": row["option_strike"],
+                    "is_loss": True,
+                })
+        except sqlite3.OperationalError:
+            pass
+
+        try:
+            cur.execute(
+                """
+                SELECT underlying, close_date, net_pnl, strategy, status
+                FROM income_trades
+                WHERE UPPER(underlying) = ?
+                  AND status != 'open'
+                  AND net_pnl IS NOT NULL
+                  AND net_pnl < 0
+                  AND substr(COALESCE(NULLIF(TRIM(close_date), ''), open_date), 1, 10) >= ?
+                  AND substr(COALESCE(NULLIF(TRIM(close_date), ''), open_date), 1, 10) <= ?
+                ORDER BY close_date DESC, id DESC
+                """,
+                (ticker, since_date, until_date),
+            )
+            for row in cur.fetchall():
+                events.append({
+                    "source": "income_trades",
+                    "underlying": ticker,
+                    "symbol": ticker,
+                    "closed_date": _iso_date(row["close_date"]),
+                    "quantity": None,
+                    "loss_amt": float(row["net_pnl"]),
+                    "wash_sale": False,
+                    "is_option": True,
+                    "option_type": None,
+                    "option_strike": None,
+                    "strategy": row["strategy"],
+                    "is_loss": True,
+                })
+        except sqlite3.OperationalError:
+            pass
+
+        try:
+            cur.execute(
+                """
+                SELECT trade_date, action, symbol, underlying, quantity, price,
+                       amount, is_option, option_type, option_strike
+                FROM transactions
+                WHERE UPPER(COALESCE(NULLIF(TRIM(underlying), ''), symbol)) = ?
+                  AND substr(trade_date, 1, 10) >= ?
+                  AND substr(trade_date, 1, 10) <= ?
+                  AND action IN (
+                      'Sell', 'Sell Short', 'Buy to Cover',
+                      'Sell to Close', 'Buy to Close', 'Sell to Open', 'Buy to Open'
+                  )
+                ORDER BY trade_date DESC, id DESC
+                """,
+                (ticker, since_date, until_date),
+            )
+            closes = [dict(r) for r in cur.fetchall()]
+        except sqlite3.OperationalError:
+            closes = []
+
+        # Fallback loss estimate from transactions: compare a closing equity
+        # sell with the most recent prior buy of the same ticker.
+        equity_sells = [
+            t for t in closes
+            if not t.get("is_option") and t.get("action") in ("Sell", "Buy to Cover")
+        ]
+        for sell in equity_sells:
+            sell_date = _iso_date(sell.get("trade_date"))
+            sell_px = sell.get("price")
+            if sell_px is None or not sell_date:
+                continue
+            try:
+                cur.execute(
+                    """
+                    SELECT price, trade_date, action
+                    FROM transactions
+                    WHERE UPPER(COALESCE(NULLIF(TRIM(underlying), ''), symbol)) = ?
+                      AND category = 'equity'
+                      AND action IN ('Buy', 'Sell Short')
+                      AND substr(trade_date, 1, 10) <= ?
+                    ORDER BY trade_date DESC, id DESC
+                    LIMIT 1
+                    """,
+                    (ticker, sell_date),
+                )
+                prior = cur.fetchone()
+            except sqlite3.OperationalError:
+                prior = None
+            if not prior or prior["price"] is None:
+                continue
+            buy_px = float(prior["price"])
+            sell_px = float(sell_px)
+            # Long sale below last buy, or short cover above last short sale.
+            is_loss = (
+                (sell["action"] == "Sell" and sell_px < buy_px)
+                or (sell["action"] == "Buy to Cover" and sell_px > buy_px)
+            )
+            if not is_loss:
+                continue
+            qty = abs(float(sell.get("quantity") or 0))
+            events.append({
+                "source": "transactions",
+                "underlying": ticker,
+                "symbol": sell.get("symbol") or ticker,
+                "closed_date": sell_date,
+                "quantity": qty,
+                "loss_amt": round(
+                    ((sell_px - buy_px) if sell["action"] == "Sell" else (buy_px - sell_px)) * qty,
+                    2,
+                ),
+                "wash_sale": False,
+                "is_option": False,
+                "option_type": None,
+                "option_strike": None,
+                "is_loss": True,
+                "estimated": True,
+            })
+
+    return events

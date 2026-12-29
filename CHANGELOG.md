@@ -4,6 +4,25 @@ All notable changes to ss7trading are documented here.
 
 ---
 
+## [0.3.2] — 2026-12-29
+
+Advisory portfolio risk and wash-sale guardrails for order preview and strategy review. Checks never block or rewrite live orders.
+
+### Guardrails (`services/guardrails.py`, `core/config.py`)
+
+- **Configurable thresholds** via `GUARDRAIL_*` environment variables (defaults: 25% single-ticker warning / 35% alert, 25% naked-put notional, 80% buying-power utilization, 15% margin buffer, 30-day wash-sale lookback)
+- **Concentration** — projected underlying exposure vs liquidation value (gross notional fallback)
+- **Defined risk & margin** — uncovered/naked short puts and calls, notional caps, buying-power utilization, and remaining margin buffer
+- **Wash sale** — 30-calendar-day lookback over `realized_gains`, `income_trades`, and estimated transaction losses when re-entering the same underlying
+
+### API / UI
+
+- `GET /api/guardrails/config` and `POST /api/guardrails/evaluate`
+- `/api/strategy-suggest` returns ticker-level `guardrails` and per-suggestion badges
+- Trade, Ladder, and Income preview screens render scannable warning banners; Confirm remains available
+
+---
+
 ## [0.3.1] — 2026-04-16
 
 Income P&L maintenance and correctness: historical sync window, date filtering in the UI and API, spread exercise vs assignment handling, recovery KPI semantics, and early-assignment tagging that survives spread close-out.
